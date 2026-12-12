@@ -1,0 +1,32 @@
+name: Build DriveWave APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.5'
+          channel: 'stable'
+      - name: Create Android Wrapper & Configure Permissions
+        run: |
+          flutter create --platforms=android --org com.drivewave .
+          sed -i 's/<application/<uses-permission android:name="android.permission.INTERNET"\/>\n    <uses-permission android:name="android.permission.WAKE_LOCK"\/>\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"\/>\n    <application/' android/app/src/main/AndroidManifest.xml
+          sed -i 's/android:name=".MainActivity"/android:name="com.ryanheise.audioservice.AudioServiceActivity"/' android/app/src/main/AndroidManifest.xml
+          flutter pub get
+      - name: Build 32-bit APK
+        run: flutter build apk --release --target-platform android-arm --split-per-abi
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: DriveWave-32bit-APK
+          path: build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
